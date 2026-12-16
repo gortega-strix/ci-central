@@ -15,15 +15,15 @@ runs:
   using: composite
   steps:
     - name: Checkout código
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7.0.1
 
     - name: Setup Node
-      uses: actions/setup-node@v4
+      uses: actions/setup-node@v7.2.0
       with:
         node-version: ${{ inputs.node-version }}
 
     - name: Caché dependencias npm
-      uses: actions/cache@v4
+      uses: actions/cache@v6.1.0
       with:
         path: ~/.npm
         key: npm-${{ runner.os }}-node-${{ inputs.node-version }}-${{ hashFiles(format('{0}/package-lock.json', inputs.working-directory)) }}
