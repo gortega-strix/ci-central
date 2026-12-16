@@ -1,0 +1,84 @@
+name: CI Central Template
+
+on:
+  workflow_call:
+    inputs:
+      image-name:
+        description: Nombre de la imagen en GHCR (sin owner)
+        required: true
+        type: string
+      node-version:
+        description: Versión de Node para la composite
+        required: false
+        default: '24'
+        type: string
+      working-directory:
+        description: Directorio del microservicio
+        required: false
+        default: '.'
+        type: string
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  pipeline:
+    name: Build + Trivy + Publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      # Referencia absoluta: un uses: ./local resolvería contra el repo
+      # consumidor (api-demo), no contra ci-central.
+      - name: Preparar entorno corporativo
+        uses: gortega-strix/ci-central/setup-ambiente@main
+        with:
+          node-version: ${{ inputs.node-version }}
+          working-directory: ${{ inputs.working-directory }}
+
+      - name: Login a GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Metadata Docker (tags por SHA)
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository_owner }}/${{ inputs.image-name }}
+          tags: |
+            type=sha,prefix=sha-,format=short
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build local para escaneo
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ inputs.working-directory }}
+          load: true
+          push: false
+          tags: local-scan:tmp
+          build-args: |
+            GIT_SHA=${{ github.sha }}
+
+      - name: Escaneo Trivy (gate CRITICAL)
+        uses: aquasecurity/trivy-action@0.36.0
+        with:
+          image-ref: local-scan:tmp
+          format: table
+          severity: CRITICAL
+          exit-code: '1'
+          ignore-unfixed: true
+
+      - name: Publicar en GHCR
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ inputs.working-directory }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            GIT_SHA=${{ github.sha }}
