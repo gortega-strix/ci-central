@@ -40,10 +40,7 @@ Nota: la plantilla referencia la composite por ruta absoluta
 (`gortega-strix/ci-central/setup-ambiente@main`) porque un `uses: ./...`
 dentro de un workflow reutilizable resolvería contra el repo consumidor.
 
-## Aprobación manual (bonus)
+## Aprobación manual
 
 El job `despliegue-simulado` vive en el repo consumidor (`api-demo`)
-con `environment: produccion`. Creá el Environment en GitHub:
-
-`api-demo > Settings > Environments > New environment: produccion`
-+ `Required reviewers: tu usuario`.
+con `environment: produccion`.
