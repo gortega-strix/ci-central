@@ -1,5 +1,5 @@
 name: Setup ambiente Node
-description: Checkout + setup Node 26 + caché npm + install + tests
+description: Checkout + setup Node 26 + caché npm + install + typecheck + tests con cobertura
 
 inputs:
   node-version:
@@ -40,7 +40,17 @@ runs:
           npm install
         fi
 
-    - name: Tests unitarios
+    - name: Typecheck
       shell: bash
       working-directory: ${{ inputs.working-directory }}
-      run: npm test --if-present
+      run: npm run typecheck --if-present
+
+    - name: Tests (cobertura con umbrales si está definido)
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        if grep -q '"coverage"' package.json 2>/dev/null; then
+          npm run coverage
+        else
+          npm test --if-present
+        fi
