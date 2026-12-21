@@ -4,19 +4,36 @@ Plantillas corporativas de CI para los 50 microservicios.
 
 ## Contenido
 
-- `setup-ambiente/action.yml` — Composite Action: checkout + Node 26 + caché npm (`actions/cache`) + `npm ci` + tests.
+- `setup-ambiente/action.yml` — Composite Action: checkout + Node 26 + caché npm (`actions/cache`) + `npm ci` + typecheck + tests (si hay script `coverage`, corre los umbrales de 90%).
 - `.github/workflows/ci-template.yml` — Workflow reutilizable (`workflow_call`):
   recibe `image-name`, buildea local, escanea con Trivy (frena en CRITICAL),
-  publica en GHCR con tag por SHA.
+  corre un smoke test del contenedor, publica en GHCR con tag por SHA,
+  provenance/SBOM y firma keyless con cosign.
+
+## Supply chain
+
+- Actions de terceros pineadas por SHA de commit con comentario de versión.
+- Build con `provenance: mode=max` y `sbom: true`; caché de capas Docker `type=gha`.
+- Firma keyless de la imagen por digest (`cosign sign --yes`) → requiere
+  `id-token: write` en el workflow consumidor (además de `packages: write`).
 
 ## Uso desde un microservicio
 
 ```yaml
+permissions:
+  contents: read
+  packages: write
+  id-token: write
+
 jobs:
   ci:
     uses: gortega-strix/ci-central/.github/workflows/ci-template.yml@main
     with:
       image-name: api-demo
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
 ```
 
 Nota: la plantilla referencia la composite por ruta absoluta
