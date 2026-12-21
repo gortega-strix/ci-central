@@ -10,7 +10,7 @@ on:
       node-version:
         description: Versión de Node para la composite
         required: false
-        default: '24'
+        default: '26'
         type: string
       working-directory:
         description: Directorio del microservicio

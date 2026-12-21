@@ -4,7 +4,7 @@ Plantillas corporativas de CI para los 50 microservicios.
 
 ## Contenido
 
-- `setup-ambiente/action.yml` — Composite Action: checkout + Node 24 + caché npm (`actions/cache`) + `npm ci` + tests.
+- `setup-ambiente/action.yml` — Composite Action: checkout + Node 26 + caché npm (`actions/cache`) + `npm ci` + tests.
 - `.github/workflows/ci-template.yml` — Workflow reutilizable (`workflow_call`):
   recibe `image-name`, buildea local, escanea con Trivy (frena en CRITICAL),
   publica en GHCR con tag por SHA.

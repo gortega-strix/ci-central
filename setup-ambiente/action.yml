@@ -1,11 +1,11 @@
 name: Setup ambiente Node
-description: Checkout + setup Node 24 + caché npm + install + tests
+description: Checkout + setup Node 26 + caché npm + install + tests
 
 inputs:
   node-version:
     description: Versión de Node a instalar
     required: false
-    default: '24'
+    default: '26'
   working-directory:
     description: Directorio donde está package.json
     required: false
