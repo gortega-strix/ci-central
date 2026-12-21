@@ -21,6 +21,7 @@ on:
 permissions:
   contents: read
   packages: write
+  id-token: write
 
 jobs:
   pipeline:
@@ -29,6 +30,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
     steps:
       # Referencia absoluta: un uses: ./local resolvería contra el repo
       # consumidor (api-demo), no contra ci-central.
@@ -39,7 +41,7 @@ jobs:
           working-directory: ${{ inputs.working-directory }}
 
       - name: Login a GHCR
-        uses: docker/login-action@v4.8.0
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -47,7 +49,7 @@ jobs:
 
       - name: Metadata Docker (tags por SHA)
         id: meta
-        uses: docker/metadata-action@v6.2.0
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ghcr.io/${{ github.repository_owner }}/${{ inputs.image-name }}
           tags: |
@@ -55,17 +57,18 @@ jobs:
             type=raw,value=latest,enable={{is_default_branch}}
 
       - name: Build local para escaneo
-        uses: docker/build-push-action@v7.4.0
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ${{ inputs.working-directory }}
           load: true
           push: false
           tags: local-scan:tmp
+          cache-from: type=gha
           build-args: |
             GIT_SHA=${{ github.sha }}
 
       - name: Escaneo Trivy (gate CRITICAL)
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: local-scan:tmp
           format: table
@@ -73,12 +76,49 @@ jobs:
           exit-code: '1'
           ignore-unfixed: true
 
-      - name: Publicar en GHCR
-        uses: docker/build-push-action@v7.4.0
+      - name: Smoke test del contenedor
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker rm -f smoke-test >/dev/null 2>&1 || true
+          docker run -d --name smoke-test -p 3000:3000 local-scan:tmp
+          ok=0
+          for _ in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:3000/health >/dev/null 2>&1; then
+              ok=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ok" != "1" ]; then
+            echo "smoke test falló: /health no respondió" >&2
+            docker logs smoke-test || true
+            docker rm -f smoke-test >/dev/null 2>&1 || true
+            exit 1
+          fi
+          curl -fsS http://127.0.0.1:3000/version | grep -q '"sha"'
+          docker rm -f smoke-test >/dev/null 2>&1 || true
+
+      - name: Publicar en GHCR (provenance + SBOM)
+        id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ${{ inputs.working-directory }}
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
           build-args: |
             GIT_SHA=${{ github.sha }}
+
+      - name: Instalar cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Firmar imagen (keyless)
+        shell: bash
+        run: |
+          cosign sign --yes \
+            "ghcr.io/${{ github.repository_owner }}/${{ inputs.image-name }}@${{ steps.push.outputs.digest }}"
