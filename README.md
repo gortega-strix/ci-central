@@ -1,6 +1,6 @@
 # ci-central
 
-Plantillas corporativas de CI para los 50 microservicios.
+Plantillas corporativas de CI.
 
 ## Contenido
 
@@ -14,7 +14,7 @@ Plantillas corporativas de CI para los 50 microservicios.
 
 ## Supply chain
 
-- Actions de terceros pineadas por SHA de commit con comentario de versión.
+- Actions de terceros pineadas por SHA de commit (para mejorar seguridad y reproducibilidad).
 - Build con `provenance: mode=max` y `sbom: true`; caché de capas Docker `type=gha`.
 - Firma keyless de la imagen por digest (`cosign sign --yes`) → requiere
   `id-token: write` en el workflow consumidor (además de `packages: write`).
