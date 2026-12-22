@@ -7,8 +7,10 @@ Plantillas corporativas de CI para los 50 microservicios.
 - `setup-ambiente/action.yml` — Composite Action: checkout + Node 26 + caché npm (`actions/cache`) + `npm ci` + typecheck + tests (si hay script `coverage`, corre los umbrales de 90%).
 - `.github/workflows/ci-template.yml` — Workflow reutilizable (`workflow_call`):
   recibe `image-name`, buildea local, escanea con Trivy (frena en CRITICAL),
-  corre un smoke test del contenedor, publica en GHCR con tag por SHA,
-  provenance/SBOM y firma keyless con cosign.
+  corre un smoke test del contenedor (arranque, HMAC firmado, dedupe, rechazo de
+  firma inválida, métricas), publica en GHCR con tag por SHA, provenance/SBOM y
+  firma keyless con cosign. Expone el output `image-digest` para desplegar por
+  digest inmutable.
 
 ## Supply chain
 
@@ -40,7 +42,13 @@ Nota: la plantilla referencia la composite por ruta absoluta
 (`gortega-strix/ci-central/setup-ambiente@main`) porque un `uses: ./...`
 dentro de un workflow reutilizable resolvería contra el repo consumidor.
 
-## Aprobación manual
+## Consumo en producción (deploy simulado)
 
-El job `despliegue-simulado` vive en el repo consumidor (`api-demo`)
-con `environment: produccion`.
+El workflow consumidor usa el output `image-digest` para correr la imagen
+por digest (`ghcr.io/<owner>/<image>@sha256:...`) dentro de un job con
+`environment: produccion` (Required reviewers) y el secret `WEBHOOK_SECRET`
+definido como **Environment secret** (no en el repo). El deploy valida
+`/health`, `/ready`, `/version` con el SHA del commit, un webhook firmado real,
+`/metrics` y `/docs` antes de imprimir el mensaje de despliegue.
+
+`despliegue-simulado` vive en el repo consumidor (`api-demo`).
